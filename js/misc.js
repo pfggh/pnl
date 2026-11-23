@@ -1,4 +1,8 @@
 window.Misc = (() => {
+  // HTML-escape customer-supplied values before they go into innerHTML (renders the same for normal text).
+  const escMisc = (v) => String(v ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   // Element references
   const spinner = document.getElementById("spinner-misc");
   const messageBox = document.getElementById("message-box-misc");
@@ -96,7 +100,7 @@ window.Misc = (() => {
 
           html += `
             <li style="margin-bottom: 8px;">
-              User: <b>${item.username || 'N/A'}</b> (ID: ${item.sub_id}) &rarr; ${actionBadge} ${detailsText} ${smsText}
+              User: <b>${escMisc(item.username || 'N/A')}</b> (ID: ${item.sub_id}) &rarr; ${actionBadge} ${detailsText} ${smsText}
             </li>
           `;
         });

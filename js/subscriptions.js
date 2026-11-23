@@ -1,4 +1,8 @@
 window.Subscriptions = (() => {
+  // HTML-escape customer-supplied values before they go into innerHTML (renders the same for normal text).
+  const escCell = (v) => String(v ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   // Element references
   const spinner = document.getElementById("spinner");
   const serviceSelector = document.getElementById("service");
@@ -1648,12 +1652,12 @@ user: ${it.user}`;
               <tr class="${rowClass}">
                 <td data-label="Sub ID">${row.sub_id ?? ""}</td>
                 <td data-label="Phone"><span class="truncate-text" title="Click to copy" onclick="navigator.clipboard.writeText('${row.phone || ''}'); showMessage('Copied phone number!', 'success')">${row.phone ?? ""}</span></td>
-                <td data-label="Username"><span id="username-val-${row.sub_id}">${row.username ?? ""}</span></td>
+                <td data-label="Username"><span id="username-val-${row.sub_id}">${escCell(row.username)}</span></td>
                 <td data-label="Link Email"><span class="truncate-text" title="Click to copy" onclick="navigator.clipboard.writeText('${row.accemail || ''}'); showMessage('Copied email!', 'success')">${row.accemail ?? ""}</span></td>
                 <td data-label="Duration">${row.duration ?? ""}</td>
                 <td data-label="Expiry">${exp}</td>
                 <td data-label="Actions">
-                  <button class="btn-table-action btn-update update-anghami-username-btn" data-sub-id="${row.sub_id}" data-username="${row.username ?? ""}"><i class="fa-solid fa-pen-to-square"></i> Update Username</button>
+                  <button class="btn-table-action btn-update update-anghami-username-btn" data-sub-id="${row.sub_id}" data-username="${escCell(row.username)}"><i class="fa-solid fa-pen-to-square"></i> Update Username</button>
                 </td>
               </tr>
             `);

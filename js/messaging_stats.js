@@ -747,6 +747,11 @@ window.MessagingStats = (() => {
     tbody.innerHTML = html;
   }
 
+  // Ad titles are parsed from the text of incoming WhatsApp messages, so any sender can choose them.
+  const escAdText = (v) => String(v ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+
   function renderTopAds(topAds) {
     const container = document.getElementById("top-ads-list");
     if (!container) return;
@@ -762,8 +767,8 @@ window.MessagingStats = (() => {
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: rgba(255,255,255,0.02); border-radius: 10px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 8px;">
           <div style="display: flex; align-items: center; gap: 10px; overflow: hidden;">
             <span style="color: #6366f1; font-weight: 700; font-size: 0.85rem;">#${idx + 1}</span>
-            <span style="color: #f8fafc; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;" title="${ad.title}">
-              ${ad.title}
+            <span style="color: #f8fafc; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;" title="${escAdText(ad.title)}">
+              ${escAdText(ad.title)}
             </span>
           </div>
           <span style="background: rgba(99,102,241,0.15); color: #818cf8; padding: 3px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">
