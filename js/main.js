@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const teamsLink = document.getElementById("teams-link"); // New
   const miscLink = document.getElementById("misc-link"); // New
   const messagingStatsLink = document.getElementById("messaging-stats-link");
+  const activityLink = document.getElementById("activity-link");
 
   // Helper to switch visible page
   const showPage = (pageId) => {
@@ -30,6 +31,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (pageId === "teams-page") teamsLink?.classList.add("active");
     if (pageId === "messaging-stats-page") messagingStatsLink?.classList.add("active");
     if (pageId === "misc-page") miscLink?.classList.add("active");
+    if (pageId === "activity-page") activityLink?.classList.add("active");
 
     if (pageId !== "messaging-stats-page" && window.MessagingStats?.stopLivePolling) {
       window.MessagingStats.stopLivePolling();
@@ -81,6 +83,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           window.MessagingStats.resizeCharts();
         });
       }
+    });
+  }
+
+  if (activityLink) {
+    activityLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      showPage("activity-page");
+      // Loads only when opened (and on Refresh); no background polling.
+      if (window.Activity) window.Activity.open();
     });
   }
 

@@ -8,7 +8,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Login - Admin Panel</title>
   <!-- External CSS and Supabase JS -->
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261126_device_log_v1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.min.js" integrity="sha384-dl/4LkSyQ4uEucc48NM6VDZLAjLLq9yMzZ5JLXumBq7Ld33XBof73hseOqPhO89+" crossorigin="anonymous"></script>
   <style>
     .login-page {
@@ -161,6 +161,29 @@
       min-height: 20px;
     }
 
+    .login-container .device-line {
+      margin: -4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    .login-container .device-line strong {
+      color: var(--text-main);
+    }
+
+    .login-container .link-btn {
+      background: none;
+      border: none;
+      color: #a5b4fc;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 2px;
+      text-decoration: underline;
+    }
+
     @keyframes slideIn {
       from {
         opacity: 0;
@@ -189,6 +212,18 @@
         <i class="fa-solid fa-lock"></i>
         <input type="password" id="password" placeholder="Password" required />
       </div>
+      <div class="input-group">
+        <i class="fa-solid fa-user"></i>
+        <input type="text" id="staff-name" placeholder="Your name" maxlength="40" autocomplete="off" required />
+      </div>
+      <div class="input-group" id="device-name-group">
+        <i class="fa-solid fa-laptop"></i>
+        <input type="text" id="device-name" placeholder="Device name (e.g. Front desk PC)" maxlength="40" autocomplete="off" />
+      </div>
+      <p class="device-line" id="device-line" hidden>
+        This device: <strong id="device-line-name"></strong>
+        <button type="button" id="device-rename" class="link-btn">change</button>
+      </p>
       <button type="submit" class="btn-primary">
         <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
       </button>
@@ -196,8 +231,8 @@
     <div id="error-message" class="error"></div>
   </div>
   <!-- External JS scripts -->
-  <script src="js/config.js"></script>
-  <script src="js/index.js"></script>
+  <script src="js/config.js?v=20261126_device_log_v1"></script>
+  <script src="js/index.js?v=20261126_device_log_v1"></script>
 </body>
 
 </html>

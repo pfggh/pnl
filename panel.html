@@ -8,7 +8,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Admin Panel</title>
   <!-- External CSS and Supabase JS -->
-  <link rel="stylesheet" href="css/style.css?v=20261126_anghami_sss_v1" />
+  <link rel="stylesheet" href="css/style.css?v=20261126_device_log_v1" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css">
@@ -39,8 +39,13 @@
           <li><a href="#" id="teams-link"><i class="fa-solid fa-people-group"></i> <span>GPT Workspace</span></a></li>
           <li><a href="#" id="messaging-stats-link"><i class="fa-solid fa-chart-line"></i> <span>Messaging Stats</span></a></li>
           <li><a href="#" id="misc-link"><i class="fa-solid fa-screwdriver-wrench"></i> <span>Misc</span></a></li>
+          <li><a href="#" id="activity-link"><i class="fa-solid fa-fingerprint"></i> <span>Devices &amp; Activity</span></a></li>
         </ul>
       </nav>
+      <button type="button" id="device-chip" class="device-chip" title="This device and who is using it. Click to switch user.">
+        <i class="fa-solid fa-laptop"></i>
+        <span id="device-chip-text">Device</span>
+      </button>
     </aside>
 
     <main class="content">
@@ -667,6 +672,90 @@
           </div>
         </div>
       </div>
+
+      <!-- DEVICES & ACTIVITY PAGE -->
+      <div id="activity-page" class="page">
+        <header class="page-header act-header">
+          <div>
+            <h1>Devices &amp; Activity</h1>
+            <p class="act-subtitle">Every edge-function call, by device and by the staff member using it.</p>
+          </div>
+          <div class="chart-header-actions">
+            <div class="chart-window-pills" id="act-days" role="group" aria-label="Period">
+              <button type="button" class="chart-window-pill" data-days="1">1 day</button>
+              <button type="button" class="chart-window-pill active" data-days="7">7 days</button>
+              <button type="button" class="chart-window-pill" data-days="30">30 days</button>
+            </div>
+            <button type="button" id="act-refresh" class="chart-btn-icon"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          </div>
+        </header>
+
+        <div id="act-message" class="message-box"></div>
+
+        <h2 class="section-title"><i class="fa-solid fa-laptop"></i> Devices <span class="act-count" id="act-devices-count"></span></h2>
+        <div class="table-container act-table">
+          <table>
+            <thead>
+              <tr><th>Device</th><th>Staff</th><th>Last seen</th><th>Last IP</th><th>Browser / OS</th><th>Calls</th><th>Errors</th><th>Sessions</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="act-devices"></tbody>
+          </table>
+        </div>
+
+        <div class="act-grid">
+          <div>
+            <h2 class="section-title"><i class="fa-solid fa-user-group"></i> Staff</h2>
+            <div class="table-container act-table">
+              <table>
+                <thead><tr><th>Staff</th><th>Calls</th><th>Errors</th><th>Devices</th><th>Last seen</th><th>Actions</th></tr></thead>
+                <tbody id="act-staff"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h2 class="section-title"><i class="fa-solid fa-bolt"></i> Functions <span class="act-muted">last 24 h</span></h2>
+            <div class="table-container act-table">
+              <table>
+                <thead><tr><th>Function</th><th>Calls</th><th>Errors</th><th>Avg ms</th><th>Last call</th></tr></thead>
+                <tbody id="act-functions"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="section-title"><i class="fa-solid fa-user-secret"></i> Logged in without device id <span class="act-count" id="act-nodev-count"></span></h2>
+        <p class="act-hint">Admin-login calls that carried no device header: old cached panel tabs, the desk, scripts.</p>
+        <div class="table-container act-table">
+          <table>
+            <thead>
+              <tr><th>Session</th><th>Last seen</th><th>First seen</th><th>Calls</th><th>Errors</th><th>IP</th><th>Browser / OS</th><th>Functions</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="act-nodev"></tbody>
+          </table>
+        </div>
+
+        <h2 class="section-title" id="act-calls-title"><i class="fa-solid fa-list"></i> Calls</h2>
+        <div class="act-filters">
+          <select id="act-f-device" aria-label="Device"><option value="">All devices</option></select>
+          <select id="act-f-staff" aria-label="Staff"><option value="">All staff</option></select>
+          <select id="act-f-fn" aria-label="Function"><option value="">All functions</option></select>
+          <label class="act-check"><input type="checkbox" id="act-f-errors" /> Errors only</label>
+          <label class="act-check"><input type="checkbox" id="act-f-panel" checked /> Logged-in calls only</label>
+          <span id="act-f-session" class="act-filter-chip" hidden></span>
+          <button type="button" id="act-f-clear" class="chart-btn-icon"><i class="fa-solid fa-xmark"></i> Clear filters</button>
+        </div>
+        <div class="table-container act-table">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Function</th><th>Action</th><th>Status</th><th>ms</th><th>Device</th><th>Staff</th><th>IP</th><th>Error</th></tr>
+            </thead>
+            <tbody id="act-calls"></tbody>
+          </table>
+        </div>
+        <div class="act-more">
+          <button type="button" id="act-more" class="pill-btn" hidden><i class="fa-solid fa-angles-down"></i> Load more</button>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -680,13 +769,14 @@
   </div>
 
   <!-- External JS scripts -->
-  <script src="js/config.js?v=20261026_hide_v1"></script>
+  <script src="js/config.js?v=20261126_device_log_v1"></script>
   <script src="js/subscriptions.js?v=20261116_gemini_plus_6m"></script>
   <script src="js/accounts.js?v=20261126_anghami_sss_v1"></script>
   <script src="js/team.js?v=20261026_hide_v1"></script>
   <script src="js/misc.js?v=20261026_hide_v1"></script>
   <script src="js/messaging_stats.js?v=20261026_hide_v1"></script>
-  <script src="js/main.js?v=20261026_hide_v1"></script>
+  <script src="js/activity.js?v=20261126_device_log_v1"></script>
+  <script src="js/main.js?v=20261126_device_log_v1"></script>
   <script src="js/animations.js?v=20261026_hide_v1"></script>
 </body>
 
