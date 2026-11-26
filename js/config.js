@@ -20,13 +20,9 @@ window.SUPABASE_ANON_KEY = "sb_publishable_ldEJk9Wd7TNeTEW5m3-N8g_NsrcXUXc";
 window.PNL_DEVICE_HEADER = true;
 
 /*
- * Panel device identity. All staff share one login, so each browser keeps:
- *   pnl_device_id   random id, created once (crypto.randomUUID)
- *   pnl_device_name typed once per device at login, editable
- *   pnl_staff_name  typed at every login (prefilled), switchable from the panel chip
- * and every call to ${SUPABASE_URL}/functions/v1/* carries
- *   x-pnl-device: id=<id>; name=<encodeURIComponent(name)>; user=<encodeURIComponent(staff)>
- * (pure ASCII). Other URLs (PostgREST, auth, storage, realtime) are never touched.
+ * Device identity: each browser keeps a random device id, a device name (asked once) and a user name
+ * (asked at each sign-in); calls to ${SUPABASE_URL}/functions/v1/* carry them in one ASCII header.
+ * Other URLs (PostgREST, auth, storage, realtime) are never touched.
  */
 (function () {
   var KEY_ID = "pnl_device_id";

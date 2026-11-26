@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorMessage = document.getElementById("error-message");
   const dev = window.PnlDevice;
 
-  // Staff name: asked at every login, prefilled with the last one used on this device.
+  // User name: asked at every sign-in, prefilled with the last one used on this device.
   // Device name: asked once per device; afterwards shown as a line with a "change" button.
   const staffInput = document.getElementById("staff-name");
   const deviceInput = document.getElementById("device-name");

@@ -6,17 +6,30 @@
 
   function toLogin() { window.location.replace("index.html"); }
 
-  function fail(msg) {
-    var overlay = document.getElementById("launch-overlay");
-    if (overlay) overlay.remove();
+  function button(label, onClick) {
+    var b = document.createElement("button");
+    b.textContent = label;
+    b.style.cssText = "padding:10px 18px;border-radius:10px;border:0;background:#6366f1;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer";
+    b.onclick = onClick;
+    return b;
+  }
+
+  // Never signs anyone out by itself: a failed check (network, a short auth outage) only offers
+  // "Try again", plus "Sign in again" when the login was refused.
+  function fail(msg, offerSignIn) {
+    document.body.innerHTML = "";
     var box = document.createElement("div");
     box.style.cssText = "min-height:100vh;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font:500 15px system-ui,sans-serif;color:#cbd5e1;background:#0a0f1d;text-align:center;padding:24px";
-    box.textContent = msg;
-    var retry = document.createElement("button");
-    retry.textContent = "Try again";
-    retry.style.cssText = "padding:10px 18px;border-radius:10px;border:0;background:#6366f1;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer";
-    retry.onclick = function () { window.location.reload(); };
-    box.appendChild(retry);
+    var text = document.createElement("p");
+    text.textContent = msg;
+    box.appendChild(text);
+    box.appendChild(button("Try again", function () { window.location.reload(); }));
+    if (offerSignIn) {
+      box.appendChild(button("Sign in again", async function () {
+        try { await window.supabaseClient.auth.signOut({ scope: "local" }); } catch (e) { /* ignore */ }
+        toLogin();
+      }));
+    }
     document.body.appendChild(box);
   }
 
@@ -51,13 +64,17 @@
     } catch (e) {
       return fail("Could not load. Check the connection.");
     }
-    if (r.status === 401 || r.status === 403) {
-      try { await window.supabaseClient.auth.signOut(); } catch (e) { /* ignore */ }
-      return toLogin();
-    }
+    if (r.status === 401 || r.status === 403) return fail("Your sign-in was not accepted.", true);
     if (!r.ok) return fail("Could not load (" + r.status + ").");
     try { data = await r.json(); } catch (e) { return fail("Could not load."); }
 
+    if (data.css) {
+      var style = document.createElement("style");
+      style.textContent = data.css;
+      var base = document.getElementById("base-css");
+      if (base && base.parentNode) base.parentNode.insertBefore(style, base.nextSibling);
+      else document.head.appendChild(style);
+    }
     document.body.innerHTML = data.body;
     try {
       await runInOrder(data.scripts);
