@@ -1,17 +1,8 @@
-/*
- * Panel shell. panel.html on the public site is blank: the panel's page and scripts are handed out by
- * the pnl_ui edge function, only to the signed-in admin login. Edit the panel in app/ (not published,
- * see _config.yml) and deploy it with ~/Projects/ui_gate/deploy.sh pnl.
- *
- * Steps: no session -> sign-in page. Otherwise fetch {body, scripts} with the session token, put the
- * body in the page, run the scripts in order (as blob: URLs, allowed by the page's CSP), then fire
- * DOMContentLoaded again, because the panel scripts start from that event.
- */
 (function () {
   "use strict";
   if (window.__FRAMED__) return;
 
-  var FN = window.SUPABASE_URL + "/functions/v1/pnl_ui";
+  var FN = window.SUPABASE_URL + "/functions/v1/app_view";
 
   function toLogin() { window.location.replace("index.html"); }
 
@@ -67,12 +58,11 @@
     if (!r.ok) return fail("Could not load (" + r.status + ").");
     try { data = await r.json(); } catch (e) { return fail("Could not load."); }
 
-    // the launch overlay is part of the panel body too; swap the shell's for it
     document.body.innerHTML = data.body;
     try {
       await runInOrder(data.scripts);
     } catch (e) {
-      return fail("Could not load the panel. " + e.message);
+      return fail("Could not load. " + e.message);
     }
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
   }
