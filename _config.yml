@@ -1,0 +1,4 @@
+exclude:
+  - app
+  - README.md
+  - AGENTS.md
