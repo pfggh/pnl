@@ -562,6 +562,224 @@ window.Accounts = (() => {
     }
   };
 
+  // =========================================================================
+  // ANGHAMI TOKENS (missing SSS): family owner accounts under 11 months old with no valid SSS cookie.
+  // Read and written only through the anghami_tokens edge function; token values are never returned.
+  // =========================================================================
+  const SSS_RE = /^ns[0-9]{6,12}_[A-Za-z0-9]{32}$/;
+  const SSS_FORMAT_HINT = "Expected ns + 6-12 digits + _ + 32 letters/digits";
+  let anghamiTokensCount = 0;
+
+  // Same cleanup as the anghami_tokens edge function: strip whitespace / quotes / ";" at both ends,
+  // a leading "sss=" (any case, spaces around "="), then the edges again.
+  const SSS_EDGES = /^[\s"';]+|[\s"';]+$/g;
+  const normalizeSss = (raw) =>
+    String(raw || "").replace(SSS_EDGES, "").replace(/^sss\s*=\s*/i, "").replace(SSS_EDGES, "");
+
+  const anghamiTokensEmptyRow = () =>
+    `<tr><td colspan="7" style="text-align:center; padding:40px; color:var(--text-muted); font-size:0.92rem;"><i class="fa-solid fa-circle-check" style="font-size:1.8rem; display:block; margin-bottom:10px; opacity:0.5;"></i>Every Anghami account under 11 months has a valid SSS.</td></tr>`;
+
+  const renderAnghamiTokensTitle = (cutoffMonths = 11) => {
+    accountsIssuesTitle.innerHTML = `<span>Anghami Tokens</span><span class="sss-count-pill" id="sss-missing-count">${anghamiTokensCount}</span><span style="font-size:0.82rem; font-weight:normal; color:var(--text-muted); margin-left:12px;">Accounts added in the last ${escapeHtml(cutoffMonths)} months with no valid SSS. Paste the owner's sss cookie and press Add (or Enter).</span>`;
+  };
+
+  const fmtShortDate = (v) => {
+    if (!v) return "—";
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  // Live hint + button state for one row's SSS input.
+  const updateSssInputState = (input) => {
+    const tr = input.closest("tr");
+    if (!tr) return;
+    const btn = tr.querySelector(".sss-add-btn");
+    const hint = tr.querySelector(".sss-hint");
+    const raw = input.value;
+    const val = normalizeSss(raw);
+    const ok = SSS_RE.test(val);
+    if (btn && !btn.dataset.busy) btn.disabled = !ok;
+    input.classList.toggle("sss-valid", ok);
+    input.classList.toggle("sss-invalid", !ok && raw.trim() !== "");
+    if (!hint) return;
+    if (!raw.trim()) {
+      hint.className = "sss-hint";
+      hint.textContent = "";
+    } else if (ok) {
+      hint.className = "sss-hint ok";
+      hint.textContent = `Format OK · user id ${val.slice(2, val.indexOf("_"))}`;
+    } else {
+      hint.className = "sss-hint bad";
+      hint.textContent = `Not a valid SSS. ${SSS_FORMAT_HINT}.`;
+    }
+  };
+
+  const submitSss = async (tr) => {
+    if (!tr) return;
+    const input = tr.querySelector(".sss-input");
+    const btn = tr.querySelector(".sss-add-btn");
+    const hint = tr.querySelector(".sss-hint");
+    const email = tr.dataset.email || "";
+    const sss = normalizeSss(input ? input.value : "");
+    if (!email || !SSS_RE.test(sss) || (btn && btn.dataset.busy)) return;
+
+    clearMessageAccs();
+    const oldBtnHtml = btn ? btn.innerHTML : "";
+    if (btn) {
+      btn.dataset.busy = "1";
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
+    }
+    if (input) input.disabled = true;
+
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${window.SUPABASE_URL}/functions/v1/anghami_tokens`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ action: "set", email, sss })
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || j.ok !== true) {
+        let msg = j.error || `Could not save the SSS (HTTP ${res.status})`;
+        if (j.code === "owner_taken" && j.other_email) msg += ` (already saved for ${j.other_email})`;
+        throw new Error(msg);
+      }
+
+      showMessageAccs(
+        `SSS ${j.replaced ? "replaced" : "saved"} for ${j.email || email}${j.owner_id ? ` (user id ${j.owner_id})` : ""}.`,
+        "success"
+      );
+      if (input) input.value = "";
+
+      // Row leaves this view: same slide/fade as the status rows
+      tr.style.transition = "all 0.25s ease";
+      tr.style.opacity = "0";
+      tr.style.transform = "translateX(20px)";
+      setTimeout(() => {
+        tr.remove();
+        anghamiTokensCount = Math.max(0, anghamiTokensCount - 1);
+        const pill = document.getElementById("sss-missing-count");
+        if (pill) pill.textContent = String(anghamiTokensCount);
+        if (accountsIssuesTableBody && accountsIssuesTableBody.querySelectorAll("tr").length === 0) {
+          accountsIssuesTableBody.innerHTML = anghamiTokensEmptyRow();
+        }
+      }, 250);
+    } catch (err) {
+      console.error("submitSss error:", err.message);
+      if (hint) {
+        hint.className = "sss-hint bad";
+        hint.textContent = err.message;
+      }
+      if (btn) {
+        delete btn.dataset.busy;
+        btn.innerHTML = oldBtnHtml;
+        btn.disabled = !SSS_RE.test(normalizeSss(input ? input.value : ""));
+      }
+      if (input) {
+        input.disabled = false;
+        input.focus();
+      }
+    }
+  };
+
+  const renderAnghamiTokens = (json) => {
+    const rows = Array.isArray(json.accounts) ? json.accounts : [];
+    anghamiTokensCount = rows.length;
+    renderAnghamiTokensTitle(json.cutoff_months ?? 11);
+
+    accountsIssuesTable.classList.add("accounts-table");
+    accountsIssuesTableHead.innerHTML = `
+      <tr>
+        <th style="width: 21%;">Email <button class="sort-btn" data-column="0">↕️</button></th>
+        <th style="width: 11%;">Password</th>
+        <th style="width: 11%;">Mail pass</th>
+        <th style="width: 10%;">Added</th>
+        <th style="width: 10%;">Customers</th>
+        <th style="width: 9%;">Status</th>
+        <th style="width: 28%;">SSS</th>
+      </tr>`;
+
+    if (rows.length === 0) {
+      accountsIssuesTableBody.innerHTML = anghamiTokensEmptyRow();
+      return;
+    }
+
+    rows.forEach((row) => {
+      const em = String(row.email || "").trim();
+      const safeEm = escapeHtml(em);
+      const safePass = escapeHtml(row.pass ?? "");
+      const safeMailPass = escapeHtml(row.hotmail_pass ?? "");
+      const days = Number.isFinite(Number(row.days_left)) ? Number(row.days_left) : null;
+      const daysCls = days === null ? "" : (days <= 30 ? " danger" : (days <= 60 ? " warning" : ""));
+      const subs = Number(row.active_subs) || 0;
+      const links = Number(row.links) || 0;
+      const free = Number(row.free_links) || 0;
+      const isInvalid = row.reason === "invalid";
+      const statusTitle = isInvalid
+        ? `Token marked invalid${row.invalid_at ? " on " + fmtShortDate(row.invalid_at) : ""}${row.invalid_note ? ": " + row.invalid_note : ""}`
+        : "No SSS stored for this account";
+
+      const passCell = (safe, label) => safe
+        ? `<div class="acc-pass-pill" title="Click to copy ${label}" data-copy="${safe}">
+             <span class="acc-pass-code">${safe}</span>
+             <i class="fa-regular fa-copy acc-pass-icon"></i>
+           </div>`
+        : `<span style="color:#64748b;">—</span>`;
+
+      const tr = document.createElement("tr");
+      tr.className = "sss-row";
+      tr.dataset.email = em;
+      tr.innerHTML = `
+        <td data-label="Email">
+          <div class="acc-identity">
+            <div class="acc-avatar"><i class="fa-solid fa-music"></i></div>
+            <div class="acc-details">
+              <span class="acc-email-text" title="Click to copy email" data-copy="${safeEm}">
+                ${safeEm} <i class="fa-regular fa-copy" style="font-size:0.72rem; opacity:0.6;"></i>
+              </span>
+            </div>
+          </div>
+        </td>
+        <td data-label="Password">${passCell(safePass, "password")}</td>
+        <td data-label="Mail pass">${passCell(safeMailPass, "mail password")}</td>
+        <td data-label="Added">
+          <div class="sss-added">
+            <span style="white-space:nowrap;">${escapeHtml(fmtShortDate(row.datetime_added))}</span>
+            <span class="sss-days${daysCls}">${days === null ? "—" : `${escapeHtml(days)} days left`}</span>
+          </div>
+        </td>
+        <td data-label="Customers">
+          <div class="sss-added">
+            <span style="white-space:nowrap;"><strong>${subs}</strong> active</span>
+            <span class="sss-days" style="white-space:nowrap;">${links} links · ${free} free</span>
+          </div>
+        </td>
+        <td data-label="Status">
+          <div class="sss-added">
+            <span class="acc-status-badge${isInvalid ? " inactive" : " sss-missing"}" title="${escapeHtml(statusTitle)}" style="margin-left:0;">${isInvalid ? "invalid" : "missing"}</span>
+            ${isInvalid && row.invalid_note ? `<span class="sss-days sss-note">${escapeHtml(row.invalid_note)}</span>` : ""}
+          </div>
+        </td>
+        <td data-label="SSS">
+          <div class="sss-cell">
+            <div class="sss-entry">
+              <input type="text" class="sss-input" placeholder="ns…_… (sss cookie)" autocomplete="off" spellcheck="false" aria-label="SSS for ${safeEm}" />
+              <button type="button" class="btn-table-action btn-success sss-add-btn" disabled title="Save this SSS for ${safeEm}">
+                <i class="fa-solid fa-key"></i> Add SSS
+              </button>
+            </div>
+            <div class="sss-hint"></div>
+          </div>
+        </td>`;
+      accountsIssuesTableBody.appendChild(tr);
+    });
+  };
+
   const fetchAccountsOrIssues = async (action) => {
     clearMessageAccs();
     showSpinnerAccs(true);
@@ -577,7 +795,23 @@ window.Accounts = (() => {
     try {
       const token = await getAuthToken();
 
-      if (action === "custom_domain_accounts" || action === "hidden_accounts") {
+      if (action === "anghami_tokens") {
+        accountsIssuesTitle.textContent = "Anghami Tokens";
+        const response = await fetch(window.SUPABASE_URL + "/functions/v1/anghami_tokens", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify({ action: "list" })
+        });
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok || json.error) throw new Error(json.error || `HTTP ${response.status}`);
+        // The user may have switched views while this was loading
+        if ((accountsViewSelector?.value || "") !== "anghami_tokens") return;
+        renderAnghamiTokens(json);
+
+      } else if (action === "custom_domain_accounts" || action === "hidden_accounts") {
         const isHiddenView = action === "hidden_accounts";
         accountsIssuesTitle.innerHTML = isHiddenView
           ? `<span>Non-active Accounts</span><span style="font-size:0.82rem; font-weight:normal; color:var(--text-muted); margin-left:12px;">Status is not <strong>active</strong> (hidden, banned, review...): never sold or used for replacements. Customers keep their links. Hold Active to put one back in stock.</span>`
@@ -883,6 +1117,12 @@ window.Accounts = (() => {
         const btn = e.target.closest("button");
         if (!btn) return;
 
+        // Anghami Tokens view: save the pasted SSS
+        if (btn.classList.contains("sss-add-btn")) {
+          await submitSss(btn.closest("tr"));
+          return;
+        }
+
         // User clicks "Get Code" on an account row
         if (btn.classList.contains("btn-calc-2fa")) {
           const rowId = btn.dataset.rowId;
@@ -956,6 +1196,18 @@ window.Accounts = (() => {
             btn.textContent = oldText;
           }
         }
+      });
+    }
+
+    if (accountsIssuesTableBody) {
+      // Anghami Tokens view: live SSS format check, Enter submits
+      accountsIssuesTableBody.addEventListener("input", (e) => {
+        if (e.target.classList?.contains("sss-input")) updateSssInputState(e.target);
+      });
+      accountsIssuesTableBody.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || !e.target.classList?.contains("sss-input")) return;
+        e.preventDefault();
+        submitSss(e.target.closest("tr"));
       });
     }
 

@@ -1680,3 +1680,81 @@ tr.ang-row-expired td:first-child {
 }
 .gpt-acct-alert .gpt-quick-replace-btn:hover:not(:disabled) { background: rgba(239, 68, 68, 0.28); color: #fff; }
 .gpt-acct-alert .gpt-quick-replace-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* Anghami Tokens view (missing SSS) */
+.sss-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  margin-left: 10px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  vertical-align: middle;
+}
+.sss-added {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+}
+.sss-days {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.sss-days.warning { color: #fbbf24; }
+.sss-days.danger { color: #f87171; }
+.sss-note { max-width: 180px; word-break: break-word; font-weight: 500; }
+.acc-status-badge.sss-missing {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.sss-added .acc-status-badge { align-self: flex-start; }
+.accounts-table tr.sss-row td { padding: 12px 10px; }
+.accounts-table tr.sss-row td:first-child { padding-left: 18px; }
+.accounts-table tr.sss-row td:last-child { padding-right: 18px; }
+.sss-row .acc-email-text { word-break: break-all; }
+.sss-row .acc-pass-pill { max-width: 150px; }
+.sss-row .acc-pass-code { overflow-wrap: anywhere; }
+.sss-cell { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.sss-entry { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sss-entry .sss-add-btn { flex-shrink: 0; }
+.accounts-table input.sss-input {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.78rem;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.accounts-table input.sss-input.sss-valid { border-color: rgba(16, 185, 129, 0.6); }
+.accounts-table input.sss-input.sss-invalid { border-color: rgba(239, 68, 68, 0.6); }
+.accounts-table input.sss-input:disabled { opacity: 0.6; }
+.sss-add-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.sss-add-btn:disabled:hover {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+}
+.sss-hint { min-height: 1em; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); word-break: break-word; }
+.sss-hint.ok { color: #6ee7b7; }
+.sss-hint.bad { color: #fca5a5; }
+@media (max-width: 1024px) {
+  .sss-cell { width: 100%; min-width: 0; }
+  .table-container td .sss-added { align-items: flex-end; text-align: right; }
+}
