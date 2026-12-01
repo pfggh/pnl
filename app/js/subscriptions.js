@@ -1951,16 +1951,29 @@ user: ${it.user}`;
 
     // CapCut (1 month) and Gemini Plus (6 months) are fixed-length products: lock the duration field
     const FIXED_MONTHS = { capcut: "1", gemini: "6" };
+    // Spotify starts at 12 months but staff can change it
+    const DEFAULT_MONTHS = { spotify: "12" };
     const durationInput = document.getElementById("duration");
     if (durationInput) {
       if (FIXED_MONTHS[svc]) {
         durationInput.value = FIXED_MONTHS[svc];
         durationInput.readOnly = true;
-      } else if (durationInput.readOnly) {
-        durationInput.value = "";
+        delete durationInput.dataset.prefilled;
+      } else {
+        // Clear a value the form filled in itself, so it never carries over to another product
+        if (durationInput.readOnly || durationInput.dataset.prefilled) durationInput.value = "";
         durationInput.readOnly = false;
+        delete durationInput.dataset.prefilled;
+        if (DEFAULT_MONTHS[svc]) {
+          durationInput.value = DEFAULT_MONTHS[svc];
+          durationInput.dataset.prefilled = "1";
+        }
       }
     }
+  });
+  // Clicking a prefilled duration selects it, so typing replaces it
+  document.getElementById("duration")?.addEventListener("focus", (e) => {
+    if (e.target.dataset.prefilled && !e.target.readOnly) e.target.select();
   });
   // form.reset() changes the service select without firing "change"; resync dependent fields after it
   adminForm.addEventListener("reset", () =>
@@ -2459,6 +2472,21 @@ password: ${newPass}
           btn.textContent = "Copy CapCut Info";
           btn.onclick = async () => {
             await navigator.clipboard.writeText(`${accountText}\n*expiry*: ${expiryString}`);
+            showMessage("Copied!", "success");
+          };
+          messageBox.appendChild(btn);
+        } else if (svc === "spotify") {
+          showMessage("", "success");
+          fetchDashboardKpis();
+          const expiryString = new Date(data.expiry).toLocaleDateString('en-GB', {
+            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+          });
+          const btn = document.createElement("button");
+          btn.textContent = "Copy Spotify Info";
+          btn.onclick = async () => {
+            await navigator.clipboard.writeText(
+              `*e-mail*: ${data.email}\n*password*: ${data.password}\n*expiry*: ${expiryString}`
+            );
             showMessage("Copied!", "success");
           };
           messageBox.appendChild(btn);
