@@ -2193,6 +2193,21 @@ password: ${newPass}
     return str.replace(/\s+/g, "");
   }
 
+  // Purchase attempts keep one id per product + phone until the server gives a definite answer (max 2 hours)
+  const purchaseKey = (svc, phone) => `purchase_req:${svc}:${phone}`;
+  function purchaseRequestId(svc, phone) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(purchaseKey(svc, phone)) || "null");
+      if (saved && Date.now() - saved.at < 2 * 3600 * 1000) return saved.id;
+    } catch (_) { /* start a new one */ }
+    const id = crypto.randomUUID();
+    try { localStorage.setItem(purchaseKey(svc, phone), JSON.stringify({ id, at: Date.now() })); } catch (_) { /* private mode */ }
+    return id;
+  }
+  function clearPurchaseRequestId(svc, phone) {
+    try { localStorage.removeItem(purchaseKey(svc, phone)); } catch (_) { /* private mode */ }
+  }
+
   const init = () => {
     viewSelector.addEventListener("change", (e) =>
       fetchSubscriptionsData(e.target.value)
@@ -2248,11 +2263,11 @@ password: ${newPass}
       } else if (svc === "gemini") {
         endpoint = "/functions/v1/addgemini";
         // Same id on any resubmit of this attempt, so the server never buys twice for one click
-        body.request_id = crypto.randomUUID();
+        body.request_id = purchaseRequestId(svc, phone);
       } else if (svc === "capcut") {
         endpoint = "/functions/v1/addcapcut";
         // Same id on any resubmit of this attempt, so the server never buys twice for one click
-        body.request_id = crypto.randomUUID();
+        body.request_id = purchaseRequestId(svc, phone);
       } else if (svc === "gpt private") {
         endpoint = "/functions/v1/addprivate";
         body.email = subEmail;
@@ -2270,6 +2285,10 @@ password: ${newPass}
           body: JSON.stringify(body),
         });
         let data = await resp.json();
+        // A definite answer ends this attempt; an unclear one keeps its id so a retry can't buy twice
+        if ((svc === "gemini" || svc === "capcut") && (resp.ok || data.code === "NOT_AVAILABLE" || resp.status === 400)) {
+          clearPurchaseRequestId(svc, phone);
+        }
 
         // Handle specific "can_extend" case for addprivate (GPT Private)
         if (svc === "gpt private" && resp.status === 400 && data.can_extend === true) {
