@@ -2273,6 +2273,8 @@ password: ${newPass}
         body.sub_email = subEmail; // required for Canva
       } else if (svc === "spotify") {
         endpoint = "/functions/v1/addspotify";
+      } else if (svc === "adobe") {
+        endpoint = "/functions/v1/addadobe";
       } else if (svc === "gemini") {
         endpoint = "/functions/v1/addgemini";
         // Same id on any resubmit of this attempt, so the server never buys twice for one click
@@ -2344,6 +2346,19 @@ password: ${newPass}
           btn.textContent = "Copy Purchased Link";
           btn.onclick = async () => {
             await navigator.clipboard.writeText(data.link);
+            showMessage("Copied!", "success");
+          };
+          messageBox.appendChild(btn);
+          return;
+        }
+
+        // Adobe: key was taken but the sale was not saved — still surface it so it isn't lost
+        if (svc === "adobe" && data.error && data.key) {
+          showMessage(`Error: ${data.error}`, "error");
+          const btn = document.createElement("button");
+          btn.textContent = "Copy Adobe Key";
+          btn.onclick = async () => {
+            await navigator.clipboard.writeText(`*Adobe Key*: ${data.key}`);
             showMessage("Copied!", "success");
           };
           messageBox.appendChild(btn);
@@ -2487,6 +2502,16 @@ password: ${newPass}
             await navigator.clipboard.writeText(
               `*e-mail*: ${data.email}\n*password*: ${data.password}\n*expiry*: ${expiryString}`
             );
+            showMessage("Copied!", "success");
+          };
+          messageBox.appendChild(btn);
+        } else if (svc === "adobe") {
+          showMessage(data.left != null ? `${data.left} Adobe keys left` : "", "success");
+          fetchDashboardKpis();
+          const btn = document.createElement("button");
+          btn.textContent = "Copy Adobe Key";
+          btn.onclick = async () => {
+            await navigator.clipboard.writeText(`*Adobe Key*: ${data.key}`);
             showMessage("Copied!", "success");
           };
           messageBox.appendChild(btn);
