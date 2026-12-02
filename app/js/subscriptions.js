@@ -1949,8 +1949,8 @@ user: ${it.user}`;
     }
     updateDurationOptions();
 
-    // CapCut (1 month) and Gemini Plus (6 months) are fixed-length products: lock the duration field
-    const FIXED_MONTHS = { capcut: "1", gemini: "6" };
+    // CapCut (1 month), Adobe keys (1 month) and Gemini Plus (6 months) are fixed-length products: lock the duration field
+    const FIXED_MONTHS = { capcut: "1", adobe: "1", gemini: "6" };
     // Spotify starts at 12 months but staff can change it
     const DEFAULT_MONTHS = { spotify: "12" };
     const durationInput = document.getElementById("duration");
@@ -2249,6 +2249,12 @@ password: ${newPass}
       }
       if (svc === "gemini" && duration !== 6) {
         showMessage("Gemini Plus is sold for 6 months only.", "error");
+        showSpinner(false);
+        submitBtn.disabled = false;
+        return;
+      }
+      if (svc === "adobe" && duration !== 1) {
+        showMessage("Adobe keys are 1 month only.", "error");
         showSpinner(false);
         submitBtn.disabled = false;
         return;
