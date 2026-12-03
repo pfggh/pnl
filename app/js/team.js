@@ -149,7 +149,7 @@ window.Teams = (() => {
         body: JSON.stringify({ action: "search", email })
       });
 
-      const json = await response.json();
+      const json = await (window.pnlReadReply ? window.pnlReadReply(response) : response.json());
 
       if (!response.ok || json.error) {
         throw new Error(json.error || "Unknown error");
@@ -192,7 +192,7 @@ window.Teams = (() => {
         body: JSON.stringify({ action: "migrate", email })
       });
 
-      const result = await response.json();
+      const result = await (window.pnlReadReply ? window.pnlReadReply(response) : response.json());
 
       if (!response.ok || result.error) {
         throw new Error(result.error || "Unknown error");
@@ -310,7 +310,8 @@ window.Teams = (() => {
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${await window.pnlToken()}` },
         body: JSON.stringify({ action: "search", email })
       });
-      const json = await res.json();
+      const json = await (window.pnlReadReply ? window.pnlReadReply(res) : res.json());
+      if (!res.ok || json.error) throw new Error(json.error || `HTTP Error ${res.status}`);
 
       if (json.found) {
         const kendevData = await fetchKendevDetails(json.data.team.id);
@@ -343,7 +344,7 @@ window.Teams = (() => {
         body: JSON.stringify({ action: "replace", email })
       });
 
-      const json = await res.json();
+      const json = await (window.pnlReadReply ? window.pnlReadReply(res) : res.json());
 
       if (!res.ok || !json.success) {
         let errorMsg = json.error || "Migration Failed";

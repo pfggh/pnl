@@ -14,6 +14,7 @@ window.Subscriptions = (() => {
       return { error: raw.trim().slice(0, 300) };
     }
   };
+  window.pnlReadReply = readReply; // shared with team.js (fix_shared / fix_private)
   // Element references
   const spinner = document.getElementById("spinner");
   const serviceSelector = document.getElementById("service");
@@ -1250,7 +1251,7 @@ window.Subscriptions = (() => {
             const errBody = await res.json().catch(() => ({}));
             throw new Error(errBody.error || `HTTP Error ${res.status}`);
           }
-          const data = await res.json();
+          const data = await readReply(res);
           if (data.error) throw new Error(data.error);
 
           lastMatchList = Array.isArray(data.matches) ? data.matches : [];
@@ -1695,7 +1696,7 @@ user: ${it.user}`;
                   },
                   body: JSON.stringify({ sub_id: Number(subId), username: trimmed }),
                 });
-                const resData = await res.json();
+                const resData = await readReply(res);
                 if (!res.ok || resData.error) {
                   throw new Error(resData.error || "Failed to update username");
                 }
@@ -1888,8 +1889,8 @@ user: ${it.user}`;
           body: JSON.stringify({ id }),
         }
       );
-      const { success, error } = await resp.json();
-      if (error) throw new Error(error);
+      const { error } = await readReply(resp);
+      if (!resp.ok || error) throw new Error(error || `HTTP Error ${resp.status}`);
       showMessage(`Payment ${id} marked paid.`, "success");
       
       // Remove row locally
@@ -2876,7 +2877,7 @@ password: ${newPass}
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify(body)
         });
-        const data = await resp.json();
+        const data = await readReply(resp);
         if (!resp.ok || data.error) throw new Error(data.error || "Error");
 
         if (data.message) {
@@ -3076,7 +3077,7 @@ password: ${newPass}
             body: JSON.stringify({ accemail })
           });
 
-          const data = await res.json();
+          const data = await readReply(res);
           if (!res.ok || data.error) throw new Error(data.error || "Replacement failed.");
 
           const rows = Array.isArray(data) ? data : (data.replacements || []);
