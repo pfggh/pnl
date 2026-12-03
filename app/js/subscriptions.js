@@ -1,4 +1,19 @@
 window.Subscriptions = (() => {
+  // Read an edge-function reply that may be JSON or plain text (addgpt answers "no accounts available",
+  // the admin check answers "Forbidden"): never crash with "Unexpected token", show the server's words.
+  const readReply = async (resp) => {
+    let raw = "";
+    try { raw = await resp.text(); } catch (_) {}
+    const fallback = resp.ok ? {} : { error: `HTTP Error ${resp.status}` };
+    if (!raw || !raw.trim()) return fallback;
+    try {
+      const v = JSON.parse(raw);
+      if (v && typeof v === "object") return v;
+      return { error: String(v) };
+    } catch (_) {
+      return { error: raw.trim().slice(0, 300) };
+    }
+  };
   // Element references
   const spinner = document.getElementById("spinner");
   const serviceSelector = document.getElementById("service");
@@ -935,7 +950,7 @@ window.Subscriptions = (() => {
     if (!session) {
       window.location.href = "/index.html";
     }
-    window.authToken = session.access_token;
+    window.authToken = session?.access_token;
     fetchDashboardKpis();
   });
 
@@ -1035,7 +1050,7 @@ window.Subscriptions = (() => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${window.authToken}`
+            "Authorization": `Bearer ${await window.pnlToken()}`
           },
           body: JSON.stringify({ sub_id })
         });
@@ -1051,7 +1066,7 @@ window.Subscriptions = (() => {
           throw new Error(parsedError || `HTTP Error ${res.status}`);
         }
 
-        const result = await res.json();
+        const result = await readReply(res);
         if (result.error) throw new Error(result.error);
 
         subSelect.style.display = "none";
@@ -1124,13 +1139,13 @@ window.Subscriptions = (() => {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "Authorization": `Bearer ${window.authToken}`
+              "Authorization": `Bearer ${await window.pnlToken()}`
             },
             body: JSON.stringify({ phone })
           });
 
-          if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
-          const data = await res.json();
+          const data = await readReply(res);
+          if (!res.ok || data.error) throw new Error(data.error || data.message || `HTTP Error ${res.status}`);
           lastSubList = Array.isArray(data.matches) ? data.matches : [];
 
           if (!lastSubList.length) {
@@ -1477,7 +1492,7 @@ user: ${it.user}`;
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${window.authToken}`,
+              Authorization: `Bearer ${await window.pnlToken()}`,
             },
             body: JSON.stringify({ action: "show" }),
           }
@@ -1491,7 +1506,7 @@ user: ${it.user}`;
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${window.authToken}`,
+              Authorization: `Bearer ${await window.pnlToken()}`,
             },
             body: JSON.stringify({ action: view }),
           }
@@ -1537,7 +1552,7 @@ user: ${it.user}`;
           });
         }
       } else if (view === "pendingrenewals") {
-        subscriptionTableTitle.textContent = "Unpaid Renewals";
+        subscriptionTableTitle.textContent = "Unpaid Netflix Renewals";
         subscriptionTableHead.innerHTML = `
           <tr>
             <th>ID <button class="sort-btn" data-column="0">↕️</button></th>
@@ -1676,7 +1691,7 @@ user: ${it.user}`;
                   method: "POST",
                   headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${window.authToken}`,
+                    Authorization: `Bearer ${await window.pnlToken()}`,
                   },
                   body: JSON.stringify({ sub_id: Number(subId), username: trimmed }),
                 });
@@ -1868,7 +1883,7 @@ user: ${it.user}`;
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${window.authToken}`,
+            Authorization: `Bearer ${await window.pnlToken()}`,
           },
           body: JSON.stringify({ id }),
         }
@@ -2002,7 +2017,17 @@ user: ${it.user}`;
           body: JSON.stringify({ action: "getdetails", pay_id: currentPayId }),
         }
       );
-      detail = await detailRes.json();
+      detail = await readReply(detailRes);
+      if (!detailRes.ok || detail.error) {
+        // e.g. the server refuses a payment that is not a Netflix one: say so, offer no password change
+        const p = document.createElement("p");
+        p.style.cssText = "color:#ef4444;font-weight:bold;text-align:center";
+        p.textContent = detail.error || `Could not load the details (HTTP ${detailRes.status})`;
+        modalContent.innerHTML = "";
+        modalContent.appendChild(p);
+        injectCloseButton();
+        return;
+      }
       if (!detail || typeof detail !== "object") detail = {};
       detail.accemail = detail.accemail || "";
       detail.password = detail.password || "";
@@ -2301,11 +2326,11 @@ password: ${newPass}
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${window.authToken}`
+            "Authorization": `Bearer ${await window.pnlToken()}`
           },
           body: JSON.stringify(body),
         });
-        let data = await resp.json();
+        let data = await readReply(resp);
         // A definite answer ends this attempt; an unclear one keeps its id so a retry can't buy twice
         if ((svc === "gemini" || svc === "capcut") && (resp.ok || data.code === "NOT_AVAILABLE" || resp.status === 400)) {
           clearPurchaseRequestId(svc, phone);
@@ -2319,11 +2344,11 @@ password: ${newPass}
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                "Authorization": `Bearer ${window.authToken}`
+                "Authorization": `Bearer ${await window.pnlToken()}`
               },
               body: JSON.stringify({ ...body, extend: true }),
             });
-            data = await resp.json();
+            data = await readReply(resp);
           } else {
             // User cancelled retry
             showSpinner(false);

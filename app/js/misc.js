@@ -57,7 +57,7 @@ window.Misc = (() => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${window.authToken}`
+          "Authorization": `Bearer ${await window.pnlToken()}`
         },
         body: JSON.stringify({ email })
       });
@@ -134,7 +134,7 @@ window.Misc = (() => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${window.authToken}`
+          "Authorization": `Bearer ${await window.pnlToken()}`
         },
         body: JSON.stringify({ action: "get_expired_accounts" })
       });
@@ -183,7 +183,7 @@ window.Misc = (() => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${window.authToken}`
+          "Authorization": `Bearer ${await window.pnlToken()}`
         },
         body: JSON.stringify({ action: "get_expired_accounts" })
       });
@@ -249,7 +249,7 @@ window.Misc = (() => {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "Authorization": `Bearer ${window.authToken}`
+              "Authorization": `Bearer ${await window.pnlToken()}`
             },
             body: JSON.stringify({ email: acc.email })
           });

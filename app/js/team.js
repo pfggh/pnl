@@ -43,7 +43,7 @@ window.Teams = (() => {
       const response = await fetch(`${window.SUPABASE_URL}/functions/v1/kendev_team?id=${encodeURIComponent(id)}`, {
         method: "GET",
         headers: {
-          "Authorization": `Bearer ${window.authToken}`,
+          "Authorization": `Bearer ${await window.pnlToken()}`,
           "Content-Type": "application/json"
         }
       });
@@ -144,7 +144,7 @@ window.Teams = (() => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${window.authToken}`
+          "Authorization": `Bearer ${await window.pnlToken()}`
         },
         body: JSON.stringify({ action: "search", email })
       });
@@ -187,7 +187,7 @@ window.Teams = (() => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${window.authToken}`
+          "Authorization": `Bearer ${await window.pnlToken()}`
         },
         body: JSON.stringify({ action: "migrate", email })
       });
@@ -307,7 +307,7 @@ window.Teams = (() => {
     try {
       const res = await fetch(`${window.SUPABASE_URL}/functions/v1/fix_private`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${window.authToken}` },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${await window.pnlToken()}` },
         body: JSON.stringify({ action: "search", email })
       });
       const json = await res.json();
@@ -339,7 +339,7 @@ window.Teams = (() => {
     try {
       const res = await fetch(`${window.SUPABASE_URL}/functions/v1/fix_private`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${window.authToken}` },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${await window.pnlToken()}` },
         body: JSON.stringify({ action: "replace", email })
       });
 

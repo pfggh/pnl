@@ -1,3 +1,25 @@
+// Login token for edge-function calls. The JWT expires after ~1 hour; getSession() hands back a
+// refreshed one when it is (about to be) expired, so ask for it on every call instead of reusing the
+// token read at page load (that caused "Forbidden" on sales after the panel had been open an hour).
+window.pnlToken = async () => {
+  try {
+    const { data: { session } } = await window.supabaseClient.auth.getSession();
+    if (session?.access_token) {
+      window.authToken = session.access_token;
+      return session.access_token;
+    }
+  } catch (e) {
+    console.warn("getSession failed", e);
+  }
+  return window.authToken;
+};
+// Keep window.authToken current too (background refreshes, sign-in in another tab).
+try {
+  window.supabaseClient?.auth?.onAuthStateChange((_event, s) => {
+    if (s?.access_token) window.authToken = s.access_token;
+  });
+} catch (e) { /* never block the panel */ }
+
 document.addEventListener("DOMContentLoaded", async () => {
   // Ensure a valid session (if not, redirect to login)
   const { data: { session } } = await window.supabaseClient.auth.getSession();

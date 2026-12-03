@@ -87,10 +87,8 @@ window.MessagingStats = (() => {
   }
 
   async function getAuthToken() {
-    if (window.authToken) return window.authToken;
-    const { data: { session } } = await window.supabaseClient.auth.getSession();
-    window.authToken = session?.access_token;
-    return window.authToken;
+    // Fresh every call (a cached token expires after ~1 hour)
+    return window.pnlToken ? window.pnlToken() : window.authToken;
   }
 
   async function fetchStats(dateStr = "") {
