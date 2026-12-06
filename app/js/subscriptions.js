@@ -1965,8 +1965,9 @@ user: ${it.user}`;
     }
     updateDurationOptions();
 
-    // CapCut (1 month), Adobe keys (1 month) and Gemini Plus (6 months) are fixed-length products: lock the duration field
-    const FIXED_MONTHS = { capcut: "1", adobe: "1", gemini: "6" };
+    // CapCut (1 month), Adobe keys (1 month), private ChatGPT accounts (1 month) and Gemini Plus (6 months) are
+    // fixed-length products: lock the duration field
+    const FIXED_MONTHS = { capcut: "1", adobe: "1", gemini: "6", "gpt solo": "1" };
     // Spotify starts at 12 months but staff can change it
     const DEFAULT_MONTHS = { spotify: "12" };
     const durationInput = document.getElementById("duration");
@@ -2285,6 +2286,12 @@ password: ${newPass}
         submitBtn.disabled = false;
         return;
       }
+      if (svc === "gpt solo" && duration !== 1) {
+        showMessage("Private ChatGPT accounts are 1 month only.", "error");
+        showSpinner(false);
+        submitBtn.disabled = false;
+        return;
+      }
       const subEmail = sanitizeInput(document.getElementById("sub-email")?.value || "");
       // Canva OR GPT Private: require customer email
       if ((svc === "canva" || svc === "gpt private") && !subEmail) {
@@ -2315,6 +2322,11 @@ password: ${newPass}
         endpoint = "/functions/v1/addcapcut";
         // Same id on any resubmit of this attempt, so the server never buys twice for one click
         body.request_id = purchaseRequestId(svc, phone);
+      } else if (svc === "gpt solo") {
+        // Private ChatGPT Plus account: bought from the supplier, delivered as the customer's own portal link
+        endpoint = "/functions/v1/addgptsolo";
+        // Same id on any resubmit of this attempt, so the server never buys twice for one click
+        body.request_id = purchaseRequestId(svc, phone);
       } else if (svc === "gpt private") {
         endpoint = "/functions/v1/addprivate";
         body.email = subEmail;
@@ -2333,7 +2345,7 @@ password: ${newPass}
         });
         let data = await readReply(resp);
         // A definite answer ends this attempt; an unclear one keeps its id so a retry can't buy twice
-        if ((svc === "gemini" || svc === "capcut") && (resp.ok || data.code === "NOT_AVAILABLE" || resp.status === 400)) {
+        if ((svc === "gemini" || svc === "capcut" || svc === "gpt solo") && (resp.ok || data.code === "NOT_AVAILABLE" || resp.status === 400)) {
           clearPurchaseRequestId(svc, phone);
         }
 
@@ -2417,8 +2429,9 @@ password: ${newPass}
             showMessage("Copied!", "success");
           };
           messageBox.appendChild(btn);
-        } else if (svc === "chatgpt") {
-          showMessage("", "success");
+        } else if (svc === "chatgpt" || svc === "gpt solo") {
+          // "gpt solo" (private account) answers like a shared sale: the customer's own link + expiry
+          showMessage(data.warning ? `Warning: ${data.warning}` : "", data.warning ? "error" : "success");
           fetchDashboardKpis();
           let expiryString;
           if (data.expiry) {
