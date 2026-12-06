@@ -2248,6 +2248,143 @@ password: ${newPass}
     try { localStorage.removeItem(purchaseKey(svc, phone)); } catch (_) { /* private mode */ }
   }
 
+  // ---- Payment check before adding a subscription (edge fn pay_check) ----
+  // Resolves true = go on adding, false = staff cancelled. Never adds silently when the check can't run.
+  const PAY_HOLD_SECONDS = 3;
+  const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const payTime = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    const today = new Date().toDateString() === d.toDateString();
+    const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return today ? t : `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ${t}`;
+  };
+  const payAmount = (p) => (p && p.amount != null ? `$${Number(p.amount)}` : "a payment");
+
+  function paymentWarningText(r) {
+    if (!r) return "The payment check did not answer, so the payment could not be confirmed.";
+    const at = payTime(r.mark && r.mark.msg_ts);
+    const lastWhish = r.whish_last_call ? ` (the Whish phone last reported at ${payTime(r.whish_last_call)})` : "";
+    switch (r.reason) {
+      case "used":
+        return `The last confirmed payment (${payAmount(r.used)} at ${payTime(r.used && r.used.msg_ts)}) was already used for ${escHtml(r.used && r.used.used_by && r.used.used_by.product) || "a subscription"} at ${payTime(r.used && r.used.used_by && r.used.used_by.at)}. No new payment since.`;
+      case "not_found":
+        return `The customer sent a Whish notice or screenshot at ${at}, but that transfer was not found in Whish${lastWhish}.`;
+      case "offline":
+        return `The customer sent a Whish notice at ${at}, but the Whish phone is offline so it could not be confirmed${lastWhish}.`;
+      case "checking":
+      case "reading":
+        return `A payment from ${at} is still being checked. Wait a few seconds and press Submit again.`;
+      case "claimed":
+        return `The transfer this customer forwarded at ${at} was already forwarded by another chat (${escHtml(r.mark && r.mark.s && r.mark.s.other) || "another number"}).`;
+      case "old":
+        return `The payment screenshot sent at ${at} is an old receipt${r.mark && r.mark.s && r.mark.s.date ? ` (dated ${escHtml(r.mark.s.date)})` : ""}.`;
+      case "wrong_number":
+        return `The payment screenshot sent at ${at} shows money sent to another number${r.mark && r.mark.s && r.mark.s.receiver ? ` (${escHtml(r.mark.s.receiver)})` : ""}, not to Teshrij.`;
+      case "ambiguous":
+        return `The payment sent at ${at} matches more than one transfer, so it could not be confirmed.`;
+      case "bad_phone":
+        return "This phone number could not be checked.";
+      default:
+        return "There is no confirmed Whish payment in this chat in the last 24 hours.";
+    }
+  }
+
+  async function paymentGate({ phone, service, duration }) {
+    let r = null;
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 10000);
+      const resp = await fetch(window.SUPABASE_URL + "/functions/v1/pay_check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${await window.pnlToken()}` },
+        body: JSON.stringify({ phone, service, duration: Number.isFinite(duration) ? duration : null }),
+        signal: ctl.signal,
+      });
+      clearTimeout(timer);
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data && (data.verdict === "ok" || data.verdict === "warn")) r = data;
+    } catch (_) { /* treated as "could not check" below */ }
+    if (r && r.verdict === "ok") return true;
+
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => {
+        if (done) return;
+        done = true;
+        clearInterval(watch);
+        cancelModal.style.display = "none";
+        resolve(v);
+      };
+      openModalNode(`
+        <div id="pay-warn" style="max-width:440px">
+          <h3 style="margin:0 0 8px;color:#f59e0b">⚠️ No confirmed payment</h3>
+          <p style="margin:0 0 10px">${paymentWarningText(r)}</p>
+          <p style="margin:0 0 14px;font-weight:600">Ask the customer for a screenshot of the payment before adding.</p>
+          <p style="margin:0 0 12px;font-size:0.85rem;opacity:0.8">Free fix or replacement for a customer who already paid? Hold to add anyway.</p>
+          <div class="hold-wrap">
+            <div class="hold-track"><div class="hold-fill" id="pay-hold-fill"></div></div>
+            <div class="hold-actions">
+              <button class="hold-cta" id="pay-hold-btn" type="button">Hold to add anyway</button>
+              <button type="button" id="pay-hold-cancel">Cancel</button>
+            </div>
+            <div class="hold-hint" id="pay-hold-hint">Hold ${PAY_HOLD_SECONDS}s to ignore the warning</div>
+          </div>
+        </div>
+      `);
+      // Any other way of closing the modal (X button, outside click) = cancel
+      cancelModal.onclick = (e) => { if (e.target === cancelModal) finish(false); };
+      const watch = setInterval(() => {
+        if (cancelModal.style.display === "none" || !document.getElementById("pay-warn")) finish(false);
+      }, 300);
+
+      const btn = document.getElementById("pay-hold-btn");
+      const fill = document.getElementById("pay-hold-fill");
+      const hint = document.getElementById("pay-hold-hint");
+      document.getElementById("pay-hold-cancel").onclick = () => finish(false);
+
+      const stepMs = 80, total = PAY_HOLD_SECONDS * 1000;
+      let t = null, elapsed = 0;
+      const start = () => {
+        if (t || done) return;
+        t = setInterval(() => {
+          elapsed += stepMs;
+          const pct = Math.min(100, Math.round((elapsed / total) * 100));
+          fill.style.width = pct + "%";
+          hint.textContent = `Holding… ${pct}%`;
+          if (elapsed >= total) {
+            clearInterval(t);
+            t = null;
+            if (r && r.check_id) {
+              window.pnlToken().then((tok) => fetch(window.SUPABASE_URL + "/functions/v1/pay_check", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${tok}` },
+                body: JSON.stringify({ override: r.check_id }),
+              })).catch(() => { /* the sale goes on; the log just misses this hold */ });
+            }
+            finish(true);
+          }
+        }, stepMs);
+      };
+      const stop = () => {
+        if (t) { clearInterval(t); t = null; }
+        if (done) return;
+        elapsed = 0;
+        fill.style.width = "0%";
+        hint.textContent = `Hold ${PAY_HOLD_SECONDS}s to ignore the warning`;
+      };
+      btn.addEventListener("mousedown", start);
+      btn.addEventListener("mouseup", stop);
+      btn.addEventListener("mouseleave", stop);
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); start(); }, { passive: false });
+      btn.addEventListener("touchend", stop);
+      btn.addEventListener("touchcancel", stop);
+      btn.addEventListener("keydown", (e) => { if ((e.code === "Space" || e.code === "Enter") && !e.repeat) start(); });
+      btn.addEventListener("keyup", (e) => { if (e.code === "Space" || e.code === "Enter") stop(); });
+    });
+  }
+
   const init = () => {
     viewSelector.addEventListener("change", (e) =>
       fetchSubscriptionsData(e.target.value)
@@ -2296,6 +2433,14 @@ password: ${newPass}
       // Canva OR GPT Private: require customer email
       if ((svc === "canva" || svc === "gpt private") && !subEmail) {
         showMessage("Customer email is required.", "error");
+        showSpinner(false);
+        submitBtn.disabled = false;
+        return;
+      }
+
+      // Payment check: no confirmed Whish payment in this chat -> warn, and only a 3 s hold adds anyway
+      if (!(await paymentGate({ phone, service, duration }))) {
+        showMessage("Not added. Ask the customer for a screenshot of the payment.", "error");
         showSpinner(false);
         submitBtn.disabled = false;
         return;
