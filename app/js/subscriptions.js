@@ -2689,8 +2689,11 @@ password: ${newPass}
           const btn = document.createElement("button");
           btn.textContent = "Copy Spotify Info";
           btn.onclick = async () => {
+            // Since 2026-12-12 the customer gets a link (login + email codes), not the raw password
             await navigator.clipboard.writeText(
-              `*e-mail*: ${data.email}\n*password*: ${data.password}\n*expiry*: ${expiryString}`
+              data.link
+                ? `*Spotify login*: ${data.link}\n*expiry*: ${expiryString}`
+                : `*e-mail*: ${data.email}\n*password*: ${data.password}\n*expiry*: ${expiryString}`
             );
             showMessage("Copied!", "success");
           };
